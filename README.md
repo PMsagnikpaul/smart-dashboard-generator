@@ -1,42 +1,5 @@
 # Smart Dashboard Generator
 
-A local CSV analytics dashboard built with Django, Pandas, Bootstrap 5, vanilla JavaScript and Chart.js.
-
-## Run locally (Windows / VS Code PowerShell)
-
-```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
-python manage.py check
-python manage.py runserver
-```
-
-Open http://127.0.0.1:8000/.
-
-If PowerShell blocks activation, you can skip activation and use your existing Python environment:
-```powershell
-pip install -r requirements.txt
-Copy-Item .env.example .env
-python manage.py check
-python manage.py runserver
-```
-
-No database, authentication, Docker, migrations, admin site, or ORM are used.
-
-## Environment variables
-
-Open `.env` and set your own Gemini key if you want AI-generated business summaries:
-
-```env
-DJANGO_SECRET_KEY=replace-with-a-long-random-secret
-DEBUG=True
-GEMINI_API_KEY=
-GEMINI_MODEL=gemini-2.5-flash
-```
-
-The app works without a Gemini key. In that case, the summary is clearly labelled **Built-in analysis**. Keep `.env` private and never commit it or share it in a ZIP.
 
 ## How uploaded datasets are stored
 
@@ -71,5 +34,3 @@ This is a single-machine prototype, not a multi-user production storage design.
 Ask Your Data uses Gemini to interpret each question into a constrained JSON query plan. The backend validates all referenced columns, aggregations, filters and grouping fields, then executes the approved plan against the complete locally stored CSV using Pandas. Gemini receives only a bounded dataset profile and a small sample, not the full CSV. A second Gemini request explains the verified calculation.
 
 If Gemini is not configured or the API request fails, the Q&A endpoint now shows an actionable error instead of returning a potentially unrelated rule-based answer. The dashboard summary still has its separate built-in fallback.
-
-Use a currently supported model in `.env`, for example `GEMINI_MODEL=gemini-3.8-flash`. After editing `.env`, stop and restart `python manage.py runserver`. Never commit `.env` or uploaded CSV files.
