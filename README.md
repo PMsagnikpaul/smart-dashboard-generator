@@ -33,10 +33,10 @@ Open `.env` and set your own Gemini key if you want AI-generated business summar
 DJANGO_SECRET_KEY=replace-with-a-long-random-secret
 DEBUG=True
 GEMINI_API_KEY=
-GEMINI_MODEL=gemini-3.8-flash
+GEMINI_MODEL=gemini-2.5-flash
 ```
 
-The dashboard's initial business summary works without a Gemini key and is clearly labelled **Built-in analysis**. Gemini-powered Ask Your Data requires a valid Gemini API key and an available model. Keep `.env` private and never commit it or share it in a ZIP.
+The app works without a Gemini key. In that case, the summary is clearly labelled **Built-in analysis**. Keep `.env` private and never commit it or share it in a ZIP.
 
 ## How uploaded datasets are stored
 
