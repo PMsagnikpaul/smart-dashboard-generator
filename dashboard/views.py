@@ -12,7 +12,7 @@ from .services.data_analyzer import profile_dataset, compact_profile
 from .services.kpi_generator import generate_kpis
 from .services.chart_generator import generate_charts
 from .services.ai_insights import generate_insights
-from .services.query_engine import ask_dataframe
+from .services.gemini_qa import answer_with_gemini
 from .services.dataset_store import (
     cleanup_expired_datasets,
     delete_dataset,
@@ -101,7 +101,7 @@ def ask_data(request):
             )
 
         profile = profile_dataset(df)
-        result = ask_dataframe(df, question, profile)
+        result = answer_with_gemini(df, question, profile)
         result["question"] = question
         return JsonResponse({"success": True, "result": result})
     except json.JSONDecodeError:

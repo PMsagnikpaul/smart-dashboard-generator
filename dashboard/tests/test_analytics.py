@@ -1,4 +1,6 @@
 import json
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pandas as pd
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -10,6 +12,7 @@ from dashboard.services.chart_generator import generate_charts
 from dashboard.services.data_analyzer import compact_profile, profile_dataset
 from dashboard.services.kpi_generator import generate_kpis
 from dashboard.services.query_engine import ask_dataframe
+from dashboard.services.gemini_qa import answer_with_gemini, _validate_plan, _execute_plan
 
 
 def sales_frame():
@@ -179,6 +182,100 @@ class AskDataTests(SimpleTestCase):
         self.assertIn("Missing values", result["table"][0])
         with self.assertRaisesRegex(ValueError, "couldn't map"):
             ask_dataframe(self.frame, "Show the intergalactic score", self.profile)
+
+
+class GeminiQuestionEngineTests(SimpleTestCase):
+    def setUp(self):
+        self.frame = sales_frame()
+        self.profile = profile_dataset(self.frame)
+
+    def test_gemini_query_plan_is_validated_and_executed_with_pandas(self):
+        plan = {
+            "intent": "group_aggregate",
+            "metric": "Quantity",
+            "aggregation": "sum",
+            "group_by": ["Region"],
+            "date_column": None,
+            "date_granularity": None,
+            "filters": [],
+            "sort_direction": "desc",
+            "sort_by": "metric",
+            "limit": 10,
+            "columns": [],
+            "message": "",
+        }
+        validated = _validate_plan(plan, self.frame, self.profile)
+        result = _execute_plan(self.frame, "Which region sold the most products?", validated, self.profile)
+
+        self.assertEqual(result["grouping"], "Region")
+        self.assertEqual(result["metric"]["column"], "Quantity")
+        self.assertEqual(result["table"][0]["Region"], "East")
+        self.assertEqual(result["table"][0]["Result"], 2080)
+
+    def test_gemini_plan_rejects_unknown_columns(self):
+        plan = {
+            "intent": "aggregate", "metric": "ImaginaryMetric", "aggregation": "sum",
+            "group_by": [], "date_column": None, "filters": [], "columns": [],
+        }
+        with self.assertRaisesRegex(ValueError, "does not exist"):
+            _validate_plan(plan, self.frame, self.profile)
+
+    @override_settings(GEMINI_API_KEY="test-key", GEMINI_MODEL="test-model")
+    @patch("google.genai.Client")
+    def test_question_uses_gemini_plan_and_gemini_answer(self, mock_client_class):
+        plan = {
+            "intent": "group_aggregate",
+            "metric": "Quantity",
+            "aggregation": "sum",
+            "group_by": ["Region"],
+            "date_column": None,
+            "date_granularity": "month",
+            "filters": [],
+            "sort_direction": "desc",
+            "sort_by": "metric",
+            "limit": 10,
+            "columns": [],
+            "message": "",
+        }
+        mock_client = mock_client_class.return_value
+        mock_client.models.generate_content.side_effect = [
+            SimpleNamespace(text=json.dumps(plan)),
+            SimpleNamespace(text=json.dumps({
+                "answer": "East leads the regions with the highest total quantity sold.",
+                "note": "This ranking uses the Quantity column summed across all matching records."
+            })),
+        ]
+
+        result = answer_with_gemini(self.frame, "Which region sold the most products?", self.profile)
+
+        self.assertEqual(result["engine"], "Gemini + Pandas")
+        self.assertIn("East leads", result["answer"])
+        self.assertEqual(mock_client.models.generate_content.call_count, 2)
+
+    def test_top_product_by_profit_is_calculated_for_each_region(self):
+        frame = pd.DataFrame({
+            "Region": ["East", "East", "West", "West", "East", "West"],
+            "Product": ["A", "B", "A", "B", "A", "A"],
+            "Profit": [10, 25, 15, 30, 20, 5],
+        })
+        profile = profile_dataset(frame)
+        plan = {
+            "intent": "group_aggregate", "metric": "Profit", "aggregation": "sum",
+            "group_by": ["Region", "Product"], "date_column": None,
+            "filters": [], "sort_direction": "desc", "sort_by": "metric",
+            "top_per_group": True, "limit": 1, "columns": [],
+        }
+        validated = _validate_plan(plan, frame, profile)
+        result = _execute_plan(frame, "Which product has the highest profit in each region?", validated, profile)
+        self.assertEqual(result["table"], [
+            {"Region": "East", "Product": "A", "Result": 30},
+            {"Region": "West", "Product": "B", "Result": 30},
+        ])
+
+    @override_settings(GEMINI_API_KEY="")
+    def test_no_api_key_does_not_return_a_misleading_local_answer(self):
+        with self.assertRaisesRegex(ValueError, "Gemini API key is not loaded"):
+            answer_with_gemini(self.frame, "Which region has the highest revenue?", self.profile)
 
 
 @override_settings(GEMINI_API_KEY="")

@@ -141,7 +141,7 @@
     const metric = result.metric?.column
       ? `${result.metric.aggregation || ""} ${result.metric.column}`.trim()
       : (result.metric?.aggregation ? `${result.metric.aggregation} of records` : "");
-    card.innerHTML = `<div class="small text-secondary mb-2"><i class="bi bi-chat-left-text me-1"></i>${escapeHtml(result.question)}</div>
+    card.innerHTML = `<div class="small text-secondary mb-2 d-flex flex-wrap justify-content-between gap-2"><span><i class="bi bi-chat-left-text me-1"></i>${escapeHtml(result.question)}</span><span class="badge text-bg-light border">${escapeHtml(result.engine || "Pandas analysis")}</span></div>
       <div class="fw-semibold">${escapeHtml(result.answer)}</div>
       ${result.applied?.length ? `<div class="mt-3"><span class="small text-secondary me-2">Applied</span>${result.applied.map(x=>`<span class="badge text-bg-light border text-secondary me-1 mb-1">${escapeHtml(x)}</span>`).join("")}</div>` : ""}
       ${(result.grouping || metric) ? `<div class="small text-secondary mt-2">${result.grouping ? `Grouping: ${escapeHtml(result.grouping)}` : ""}${result.grouping && metric ? " · " : ""}${metric ? `Metric: ${escapeHtml(metric)}` : ""}</div>` : ""}
